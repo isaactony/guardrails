@@ -1,0 +1,12 @@
+# Agreed exceptions to the rules. Each one names a single resource and ends within 90 days.
+#
+#  - service: receipts
+#    environment: production
+#    rule: open-ports
+#    resource: aws_vpc_security_group_ingress_rule.partner
+#    reason: The partner's system can only connect on port 8443 until they move in March.
+#    owner: payments-team
+#    approved_by: security-team
+#    approved_on: "2027-01-05"
+#    expires_on: "2027-03-31"
+exceptions: []

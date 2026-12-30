@@ -1,0 +1,12 @@
+rules:
+  idiomatic:
+    directory-package-mismatch: { level: ignore } # one flat folder of rules is easier to browse
+    prefer-string-interpolation: { level: ignore }
+    no-defined-entrypoint: { level: ignore } # conftest looks for deny and warn
+  style:
+    line-length: { level: ignore }
+    messy-rule: { level: ignore }
+  imports:
+    unresolved-reference: { level: ignore } # rules, exceptions and context come from the data files
+  custom:
+    missing-metadata: { level: ignore }

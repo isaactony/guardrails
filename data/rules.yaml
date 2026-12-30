@@ -1,0 +1,15 @@
+# How strict each rule is. A new rule starts as "warn" and moves to "block" once teams have had time to fix what it finds.
+# A rule that isn't listed here blocks.
+rules:
+  bad-plan: { staging: block, production: block }
+  unreadable-policy: { staging: block, production: block }
+  unsafe-terraform: { staging: block, production: block }
+  public-storage: { staging: block, production: block }
+  public-database: { staging: block, production: block }
+  open-ports: { staging: block, production: block }
+  unencrypted-data: { staging: block, production: block }
+  broad-permissions: { staging: block, production: block }
+  open-to-anyone: { staging: block, production: block }
+  long-lived-keys: { staging: block, production: block }
+  missing-tags: { staging: warn, production: block }
+  data-loss: { staging: warn, production: block }
