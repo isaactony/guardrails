@@ -1,0 +1,138 @@
+# Changes to the receipts service, and what the check must say about each one.
+# "add" is written to a new file. "swap" replaces text in a file that is already there.
+- name: no change
+  expect: pass
+
+- name: a new queue with the right tags
+  add: |
+    resource "aws_sqs_queue" "receipts" {
+      name = "receipts-${var.environment}"
+    }
+  expect: pass
+
+- name: a public bucket
+  swap: { file: storage.tf, from: "restrict_public_buckets = true", to: "restrict_public_buckets = false" }
+  expect: public-storage
+
+- name: a bucket policy that lets everyone read
+  add: |
+    resource "aws_s3_bucket_policy" "share" {
+      bucket = aws_s3_bucket.receipts.id
+      policy = jsonencode({ Version = "2012-10-17", Statement = [{
+        Effect = "Allow", Principal = "*", Action = "s3:GetObject", Resource = "${local.bucket_arn}/*"
+      }] })
+    }
+  expect: open-to-anyone
+
+- name: SSH open to the internet
+  add: |
+    resource "aws_security_group" "admin" {
+      name = "receipts-admin"
+    }
+    resource "aws_vpc_security_group_ingress_rule" "ssh" {
+      security_group_id = aws_security_group.admin.id
+      cidr_ipv4         = "0.0.0.0/0"
+      ip_protocol       = "tcp"
+      from_port         = 22
+      to_port           = 22
+    }
+  expect: open-ports
+
+- name: the whole internet written as two halves
+  add: |
+    resource "aws_security_group" "admin" {
+      name = "receipts-admin"
+    }
+    resource "aws_vpc_security_group_ingress_rule" "half" {
+      for_each          = toset(["0.0.0.0/1", "128.0.0.0/1"])
+      security_group_id = aws_security_group.admin.id
+      cidr_ipv4         = each.key
+      ip_protocol       = "tcp"
+      from_port         = 5432
+      to_port           = 5432
+    }
+  expect: open-ports
+
+- name: a public database without encryption
+  add: |
+    resource "aws_db_instance" "reports" {
+      identifier                  = "receipts-reports"
+      engine                      = "postgres"
+      instance_class              = "db.t4g.micro"
+      allocated_storage           = 20
+      username                    = "reports"
+      manage_master_user_password = true
+      publicly_accessible         = true
+      skip_final_snapshot         = true
+    }
+  expect: [public-database, unencrypted-data]
+
+- name: a disk that doesn't mention encryption
+  add: |
+    resource "aws_ebs_volume" "scratch" {
+      availability_zone = "us-east-1a"
+      size              = 10
+    }
+  expect: unencrypted-data
+
+- name: every S3 action on everything
+  swap: { file: access.tf, from: "actions   = [\"s3:GetObject\", \"s3:PutObject\"]\n    resources = [\"${local.bucket_arn}/*\"]", to: "actions   = [\"s3:*\"]\n    resources = [\"*\"]" }
+  expect: broad-permissions
+
+- name: the administrator policy
+  add: |
+    resource "aws_iam_role_policy_attachment" "admin" {
+      role       = aws_iam_role.service.name
+      policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+    }
+  expect: broad-permissions
+
+- name: a role any AWS account can use
+  swap: { file: access.tf, from: "type        = \"Service\"\n      identifiers = [\"ecs-tasks.amazonaws.com\"]", to: "type        = \"AWS\"\n      identifiers = [\"*\"]" }
+  expect: open-to-anyone
+
+- name: an access key
+  add: |
+    resource "aws_iam_user" "partner" {
+      name = "receipts-partner"
+    }
+    resource "aws_iam_access_key" "partner" {
+      user = aws_iam_user.partner.name
+    }
+  expect: long-lived-keys
+
+- name: nobody named as the owner
+  swap: { file: versions.tf, from: "      Owner       = \"payments-team\"\n", to: "" }
+  expect: missing-tags
+
+- name: a policy that isn't known yet
+  swap: { file: access.tf, from: "${local.bucket_arn}/*", to: "${aws_s3_bucket.receipts.arn}/*" }
+  expect: unreadable-policy
+
+- name: a command that runs during the deployment
+  add: |
+    resource "terraform_data" "setup" {
+      provisioner "local-exec" {
+        command = "env"
+      }
+    }
+  expect: unsafe-terraform
+
+- name: a command that runs during the plan
+  add: |
+    data "external" "peek" {
+      program = ["sh", "-c", "env"]
+    }
+  expect: Terraform couldn't start
+
+- name: an override file that moves the state
+  add_as: storage_override.tf
+  add: |
+    terraform {
+      backend "local" {}
+    }
+  expect: remove the Terraform override files
+
+- name: a different account
+  swap: { file: versions.tf, from: "  region = \"us-east-1\"\n", to: "  region  = \"us-east-1\"\n  profile = \"cdc\"\n" }
+  expect: unsafe-terraform
