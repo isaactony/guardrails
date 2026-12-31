@@ -9,4 +9,13 @@
 #    approved_by: security-team
 #    approved_on: "2027-01-05"
 #    expires_on: "2027-03-31"
-exceptions: []
+exceptions:
+  - service: receipts
+    environment: production
+    rule: data-loss
+    resource: aws_dynamodb_table.receipts
+    reason: The table is empty until launch, so replacing it loses nothing.
+    owner: payments-team
+    approved_by: platform-team
+    approved_on: "2026-12-31"
+    expires_on: "2027-01-07"
