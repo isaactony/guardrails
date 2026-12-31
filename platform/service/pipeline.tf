@@ -42,7 +42,7 @@ resource "aws_codepipeline" "this" {
         run_order        = 1
         namespace        = "${environment.value}_plan"
         input_artifacts  = ["code"]
-        output_artifacts = ["${environment.value}_plan"]
+        output_artifacts = ["${environment.value}_files"]
         configuration = {
           ProjectName          = aws_codebuild_project.job["plan"].name
           EnvironmentVariables = jsonencode([{ name = "ENVIRONMENT", value = environment.value }])
@@ -71,7 +71,7 @@ resource "aws_codepipeline" "this" {
         provider        = "CodeBuild"
         version         = "1"
         run_order       = 3
-        input_artifacts = ["${environment.value}_plan"]
+        input_artifacts = ["${environment.value}_files"]
         configuration = {
           ProjectName          = aws_codebuild_project.job["apply-${environment.value}"].name
           EnvironmentVariables = jsonencode([{ name = "PLAN_SHA256", value = "#{${environment.value}_plan.PLAN_SHA256}" }])

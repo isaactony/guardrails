@@ -95,6 +95,7 @@ resource "aws_codebuild_project" "job" {
       group_name = aws_cloudwatch_log_group.job[each.key].name
     }
   }
+  depends_on = [aws_iam_role_policy.job] # CodeBuild tries the GitHub connection with this role straight away
 }
 
 resource "aws_cloudwatch_log_group" "job" {
